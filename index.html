@@ -11,9 +11,14 @@ body{margin:0;background:#f3f6f3;color:#24332b;font-family:Arial,'Noto Sans TC',
 .dealerTop{background:#fff;padding:8px 12px 4px;border-bottom:1px solid #cbd8c8}
 .brandBanner{display:block;width:100%;height:auto;object-fit:contain;margin:8px auto 4px}
 .dealer{display:flex;align-items:center;justify-content:space-between;gap:6px;white-space:nowrap;font-size:12px;font-weight:bold;line-height:1.35}.dealerNameField{min-width:0;overflow:hidden;text-overflow:ellipsis}.dealerPhoneField{flex:0 0 auto}.contactBtn{margin-top:5px;padding:4px 9px;border:0;border-radius:6px;background:#287944;color:#fff;font-size:12px}.shortUrlDisplay{margin:5px 0 0;font-size:11px;line-height:1.3;overflow-wrap:anywhere}.shortUrlDisplay a{color:#176b3c}
-.bottomBar{position:fixed;left:0;right:0;bottom:0;z-index:100;background:#fff;padding:8px 12px calc(6px + env(safe-area-inset-bottom));border-top:1px solid #cbd8c8;box-shadow:0 -2px 7px #0002}
+.bottomBar{position:fixed;left:0;right:0;bottom:0;z-index:100;background:rgba(255,255,255,.97);padding:10px 12px calc(8px + env(safe-area-inset-bottom));border-top:1px solid #cbd8c8;box-shadow:0 -5px 18px #173c2a24;backdrop-filter:blur(8px)}
 .cloudNote{margin:6px 0 0;color:#9b2c2c;font-size:12px;line-height:1.4}
-.order-bar{display:block;text-align:center;background:#1769d2;color:#fff;text-decoration:none;padding:6px 10px;border-radius:8px;font-size:12px;font-weight:bold;white-space:nowrap}
+.order-bar{position:relative;display:block;text-align:center;background:linear-gradient(180deg,#48a2ff 0%,#1875e5 42%,#0756b8 100%);color:#fff;text-decoration:none;padding:8px 12px 10px;border:1px solid #0752a9;border-radius:12px;box-shadow:0 6px 0 #06448f,0 10px 18px #06448f55,inset 0 2px 0 #ffffff88;font-size:12px;font-weight:bold;white-space:nowrap;text-shadow:0 1px 2px #063e7a88;transform:translateY(-2px);animation:orderBarFloat 2.8s ease-in-out infinite;transition:transform .16s ease,box-shadow .16s ease,filter .16s ease;isolation:isolate}
+.order-bar:hover{filter:brightness(1.06);transform:translateY(-4px);box-shadow:0 8px 0 #06448f,0 13px 20px #06448f55,inset 0 2px 0 #ffffff88;animation-play-state:paused}
+.order-bar:active{filter:brightness(.94);transform:translateY(4px);box-shadow:0 1px 0 #06448f,0 3px 7px #06448f44,inset 0 2px 5px #00376f88;animation:none}
+.order-bar:focus-visible{outline:3px solid #f2b632;outline-offset:4px}
+@keyframes orderBarFloat{0%,100%{transform:translateY(-1px);box-shadow:0 6px 0 #06448f,0 10px 18px #06448f55,inset 0 2px 0 #ffffff88}50%{transform:translateY(-4px);box-shadow:0 9px 0 #06448f,0 14px 22px #06448f55,inset 0 2px 0 #ffffff88}}
+@media(prefers-reduced-motion:reduce){.order-bar{animation:none;transition:none;transform:none}.order-bar:hover,.order-bar:active{transform:none}}
 .order-note{margin:4px 0 0;font-size:11px;line-height:1.3}
 .introText{margin:8px 12px 4px;font-size:14px;line-height:1.5}
 .note{background:#fff6dc;padding:7px;border-radius:7px;font-size:12px;line-height:1.3}
