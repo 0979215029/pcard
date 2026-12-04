@@ -11,7 +11,9 @@ body{margin:0;background:#f3f6f3;color:#24332b;font-family:Arial,'Noto Sans TC',
 .dealerTop{background:#fff;padding:8px 12px 4px;border-bottom:1px solid #cbd8c8}
 .brandBanner{display:block;width:100%;height:auto;object-fit:contain;margin:8px auto 4px}
 .dealer{display:flex;align-items:center;justify-content:space-between;gap:6px;white-space:nowrap;font-size:12px;font-weight:bold;line-height:1.35}.dealerNameField{min-width:0;overflow:hidden;text-overflow:ellipsis}.dealerPhoneField{flex:0 0 auto}.contactBtn{margin-top:5px;padding:4px 9px;border:0;border-radius:6px;background:#287944;color:#fff;font-size:12px}.shortUrlDisplay{margin:5px 0 0;font-size:11px;line-height:1.3;overflow-wrap:anywhere}.shortUrlDisplay a{color:#176b3c}
-.enterHint{margin:0 0 8px;text-align:center;color:#d60000;font-size:20px;font-weight:900;line-height:1.2;letter-spacing:1px;text-shadow:0 1px 0 #fff}
+.enterHint{position:absolute;left:10px;top:-14px;z-index:3;display:inline-flex;align-items:center;gap:5px;padding:6px 10px;background:linear-gradient(135deg,#ff913d 0%,#f04b27 100%);color:#fff;border:2px solid #fff;border-radius:999px;box-shadow:0 3px 9px #8e2d174d;font-size:14px;line-height:1;font-weight:900;letter-spacing:.5px;white-space:nowrap;animation:enterHintMotion 1.15s ease-in-out infinite}
+@keyframes enterHintMotion{0%,100%{transform:translateY(0) scale(1)}50%{transform:translateY(-5px) scale(1.05)}}
+@media(prefers-reduced-motion:reduce){.enterHint{animation:none}}
 .bottomBar{position:fixed;left:0;right:0;bottom:0;z-index:100;background:rgba(255,255,255,.97);padding:10px 12px calc(8px + env(safe-area-inset-bottom));border-top:1px solid #cbd8c8;box-shadow:0 -5px 18px #173c2a24;backdrop-filter:blur(8px)}
 .cloudNote{margin:6px 0 0;color:#9b2c2c;font-size:12px;line-height:1.4}
 .order-bar{position:relative;display:block;text-align:center;background:linear-gradient(180deg,#48a2ff 0%,#1875e5 42%,#0756b8 100%);color:#fff;text-decoration:none;padding:8px 12px 10px;border:1px solid #0752a9;border-radius:12px;box-shadow:0 6px 0 #06448f,0 10px 18px #06448f55,inset 0 2px 0 #ffffff88;font-size:12px;font-weight:bold;white-space:nowrap;text-shadow:0 1px 2px #063e7a88;transform:translateY(-2px);animation:orderBarFloat 2.8s ease-in-out infinite;transition:transform .16s ease,box-shadow .16s ease,filter .16s ease;isolation:isolate}
@@ -72,8 +74,7 @@ html:not(.lineInApp) .order-note{font-size:clamp(16px,4.5vw,20px);line-height:1.
 <p class="note">紐崔萊機能性保健品都需經十年以上研發和測試，且通過醫院的人體實驗和碩博士論文發表SCI認證，才會上市銷售，但台灣因醫生綁定法規，功能對照只是方便了解相關性，不代表醫療作用，以官網標示為主。</p>
 </main>
 <div class="bottomBar">
-  <div class="enterHint">點我進入</div>
-  <a id="storeLink" class="order-bar" href="https://shop.amway.com.tw/category/p1000?d=" target="_blank" rel="noopener noreferrer">紐崔萊/安麗 訂貨官網</a>
+  <a id="storeLink" class="order-bar" href="https://shop.amway.com.tw/category/p1000?d=" target="_blank" rel="noopener noreferrer"><span class="enterHint"><span aria-hidden="true">🚪➡️</span>點我進入</span>紐崔萊/安麗 訂貨官網</a>
   <div class="order-note">
     <div>左上≡是總目錄、中上👤是送貨進度、右上🛒是結帳</div>
     <div>首次使用先免費註冊，以後只要手機號碼認證即可宅配、商店取貨、刷卡或貨到付款。</div>
