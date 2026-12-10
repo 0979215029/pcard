@@ -213,36 +213,36 @@ document.getElementById('storeLink').addEventListener('click', event => {
 });
 let shopRedirectStarted = false;
 let hasReachedBottom = false;
-let bottomArrivalCount = 0;
-let bottomReachedAt = 0;
-let bottomWaitTimer = null;
+let firstBottomAt = 0;
+let secondBottomTimer = null;
+let idleTimer = null;
+function resetPcardIdleTimer() {
+  clearTimeout(idleTimer);
+  if (!shopRedirectStarted) idleTimer = setTimeout(() => void enterShop(true), 15000);
+}
 function trackBottomForShop() {
   if (shopClickBusy || shopRedirectStarted) return;
   const pageBottom = Math.max(document.documentElement.scrollHeight, document.body.scrollHeight);
   const atBottom = window.scrollY + window.innerHeight >= pageBottom - 8;
   if (atBottom && !hasReachedBottom) {
     hasReachedBottom = true;
-    bottomReachedAt = Date.now();
-    bottomArrivalCount += 1;
-    if (bottomArrivalCount >= 2) {
-      void enterShop(true);
-      return;
+    const now = Date.now();
+    if (!firstBottomAt) {
+      firstBottomAt = now;
+    } else if (now - firstBottomAt > 2000) {
+      clearTimeout(secondBottomTimer);
+      secondBottomTimer = setTimeout(() => void enterShop(true), 8000);
     }
-    bottomWaitTimer = setTimeout(() => {
-      if (hasReachedBottom && !shopRedirectStarted) void enterShop(true);
-    }, 15000);
   } else if (!atBottom && hasReachedBottom) {
-    if (Date.now() - bottomReachedAt >= 3000) {
-      void enterShop(true);
-      return;
-    }
     hasReachedBottom = false;
-    clearTimeout(bottomWaitTimer);
-    bottomWaitTimer = null;
   }
+  resetPcardIdleTimer();
 }
 window.addEventListener('scroll', trackBottomForShop, {passive:true});
-window.addEventListener('resize', trackBottomForShop);
+for (const eventName of ['touchstart','pointerdown','wheel','keydown']) {
+  window.addEventListener(eventName, resetPcardIdleTimer, {passive:true});
+}
+resetPcardIdleTimer();
 const bottomBar = document.querySelector('.bottomBar');
 function fitBottomBar() { document.body.style.paddingBottom = (bottomBar.offsetHeight + 12) + 'px'; }
 fitBottomBar();
