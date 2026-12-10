@@ -214,6 +214,7 @@ document.getElementById('storeLink').addEventListener('click', event => {
 let shopRedirectStarted = false;
 let hasReachedBottom = false;
 let bottomArrivalCount = 0;
+let bottomReachedAt = 0;
 let bottomWaitTimer = null;
 function trackBottomForShop() {
   if (shopClickBusy || shopRedirectStarted) return;
@@ -221,6 +222,7 @@ function trackBottomForShop() {
   const atBottom = window.scrollY + window.innerHeight >= pageBottom - 8;
   if (atBottom && !hasReachedBottom) {
     hasReachedBottom = true;
+    bottomReachedAt = Date.now();
     bottomArrivalCount += 1;
     if (bottomArrivalCount >= 2) {
       void enterShop(true);
@@ -230,6 +232,10 @@ function trackBottomForShop() {
       if (hasReachedBottom && !shopRedirectStarted) void enterShop(true);
     }, 15000);
   } else if (!atBottom && hasReachedBottom) {
+    if (Date.now() - bottomReachedAt >= 3000) {
+      void enterShop(true);
+      return;
+    }
     hasReachedBottom = false;
     clearTimeout(bottomWaitTimer);
     bottomWaitTimer = null;
