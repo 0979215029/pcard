@@ -187,24 +187,56 @@ cancelShortcutButton.addEventListener('click', closeShortcutMode);
 document.addEventListener('keydown', event => {
   if (event.key === 'Escape' && !shortcutOverlay.hidden) closeShortcutMode();
 });
-document.getElementById('storeLink').addEventListener('click', async event => {
-  event.preventDefault();
-  if (shopClickBusy) return;
+async function enterShop(automatic=false) {
+  if (shopClickBusy || shopRedirectStarted) return;
   shopClickBusy = true;
-  const popup = window.open('about:blank','_blank');
+  shopRedirectStarted = true;
+  const popup = automatic ? null : window.open('about:blank','_blank');
   try {
     if (!pcardToken) throw new Error('管理連線尚未確認');
     const data = await pcardRequest({action:'pcardEvent',eventType:'shop',visitorId:pcardVisitorId},pcardToken);
     applyPcardIdentity(data);
     const target = data.shopUrl || document.getElementById('storeLink').href;
-    if (popup) { popup.location.replace(target); popup.opener = null; }
+    if (automatic) location.assign(target);
+    else if (popup) { popup.location.replace(target); popup.opener = null; }
     else location.assign(target);
   } catch {
     const ownerUrl = 'https://shop.amway.com.tw/category/p1000?d=' + encodeURIComponent(OWNER_INFO.shop);
-    if (popup) { popup.location.replace(ownerUrl); popup.opener = null; }
+    if (automatic) location.assign(ownerUrl);
+    else if (popup) { popup.location.replace(ownerUrl); popup.opener = null; }
     else location.assign(ownerUrl);
   } finally { shopClickBusy = false; }
+}
+document.getElementById('storeLink').addEventListener('click', event => {
+  event.preventDefault();
+  void enterShop(false);
 });
+let shopRedirectStarted = false;
+let hasReachedBottom = false;
+let bottomArrivalCount = 0;
+let bottomWaitTimer = null;
+function trackBottomForShop() {
+  if (shopClickBusy || shopRedirectStarted) return;
+  const pageBottom = Math.max(document.documentElement.scrollHeight, document.body.scrollHeight);
+  const atBottom = window.scrollY + window.innerHeight >= pageBottom - 8;
+  if (atBottom && !hasReachedBottom) {
+    hasReachedBottom = true;
+    bottomArrivalCount += 1;
+    if (bottomArrivalCount >= 2) {
+      void enterShop(true);
+      return;
+    }
+    bottomWaitTimer = setTimeout(() => {
+      if (hasReachedBottom && !shopRedirectStarted) void enterShop(true);
+    }, 15000);
+  } else if (!atBottom && hasReachedBottom) {
+    hasReachedBottom = false;
+    clearTimeout(bottomWaitTimer);
+    bottomWaitTimer = null;
+  }
+}
+window.addEventListener('scroll', trackBottomForShop, {passive:true});
+window.addEventListener('resize', trackBottomForShop);
 const bottomBar = document.querySelector('.bottomBar');
 function fitBottomBar() { document.body.style.paddingBottom = (bottomBar.offsetHeight + 12) + 'px'; }
 fitBottomBar();
