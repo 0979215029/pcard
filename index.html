@@ -195,7 +195,8 @@ let dealerName = OWNER_INFO.name;
 let dealerPhone = OWNER_INFO.phone;
 let personalCode = OWNER_INFO.shop;
 let pcardToken = '';
-let pcardReady = false;
+let pcardBlocked = false;
+const blockedShop = 'https://shop.amway.com.tw/promotions/list?d=70A10EF7BDCFC29141D9ED34A1BA8580';
 let shopClickBusy = false;
 function makeVisitorId() {
   const key = 'pcard.visitor.v1';
@@ -213,6 +214,7 @@ async function pcardRequest(payload, token='') {
   } finally { clearTimeout(timer); }
 }
 function applyPcardIdentity(data) {
+  if(typeof data.blocked==='boolean') pcardBlocked=data.blocked;
   dealerName = data.name || OWNER_INFO.name;
   dealerPhone = data.phone || OWNER_INFO.phone;
   personalCode = data.shop || OWNER_INFO.shop;
@@ -349,11 +351,12 @@ async function enterShop(automatic=false){
     if(!pcardToken)throw Error();
     const data=await sendEvent('shop');
     applyPcardIdentity(data);
-    if(data.blocked===false){
+    if(!pcardBlocked && data.blocked===false){
       if(role.kind==='member')target=baseShop;
       else if(data.shop)target=baseShop+'?d='+encodeURIComponent(data.shop);
     }
   }catch{pcardToken='';}
+  if(pcardBlocked)target=blockedShop;
   shopClickBusy=false;
   if(popup&&!popup.closed){
     popup.opener=null;
