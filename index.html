@@ -64,6 +64,11 @@ body:has(#roleBox[open]){overflow:hidden}
 body:has(.bottomBar) .bottomBar{padding-top:10px}
 html body .dealer.memberHeader{flex-wrap:wrap;gap:4px 8px;white-space:normal;font-size:clamp(15px,4.6vw,22px);line-height:1.4;text-size-adjust:100%;-webkit-text-size-adjust:100%}
 .dealer.memberHeader>span{flex:0 0 auto;max-width:100%;overflow:visible;overflow-wrap:anywhere}
+#shortcutOverlay{overflow-y:auto;touch-action:pan-y}
+#appleSteps{padding-left:1.6em;text-align:left}
+#appleSteps li+li{margin-top:10px}
+#appleSteps svg{width:1.2em;height:1.2em;vertical-align:-.2em;color:#075dbd}
+@media(max-height:500px){#shortcutOverlay{padding-top:12px}}
 </style>
 
 <style id="webTextScale">
@@ -126,7 +131,6 @@ html body .dealer.memberHeader{flex-wrap:wrap;gap:4px 8px;white-space:normal;fon
 <small>編號和姓名會儲存在此瀏覽器，並回報給名片管理者統計使用次數。請勿輸入密碼。</small>
 </div>
 <label class="choice"><input type="radio" name="roleType" value="guest">沒有會員編號<small>清除記錄以手機號碼認證購物</small></label>
-<small>此設定只會清除本名片在此瀏覽器的會員資料。官網登入及密碼由官網和瀏覽器管理，如已登入請先在官網登出。</small>
 <footer><button type="button" id="cancelRole">取消</button><button type="submit" id="confirmRole">確認並進入商城</button></footer>
 </form></dialog>
 <div id="shortcutOverlay" class="shortcutOverlay" hidden role="dialog" aria-modal="true" aria-labelledby="shortcutHint">
@@ -136,6 +140,11 @@ html body .dealer.memberHeader{flex-wrap:wrap;gap:4px 8px;white-space:normal;fon
       <button type="button" id="cancelShortcut" class="cancelShortcut">不裝捷徑</button>
     </div>
     <p id="shortcutHint" class="shortcutHint">請點右上角「⋮」→「安裝並建立捷徑」</p>
+    <ol id="appleSteps" class="shortcutHint" hidden>
+      <li>點網址列右邊的分享鍵 <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 9H4v13h16V9h-4M12 15V2M7 7l5-5 5 5"/></svg></li>
+      <li>往下滑，點<strong>「加入主畫面」</strong>（沒看到就點「更多」）</li>
+      <li>點右上角<strong>「加入」</strong></li>
+    </ol>
   </div>
 </div>
 <script>
@@ -211,6 +220,13 @@ const shortcutHint = document.getElementById('shortcutHint');
 const shortcutOverlay = document.getElementById('shortcutOverlay');
 const cancelShortcutButton = document.getElementById('cancelShortcut');
 const isAndroid = /Android/i.test(navigator.userAgent);
+const isAppleMobile = /iPhone|iPad|iPod/i.test(navigator.userAgent) ||
+  (/Macintosh|MacIntel/i.test(navigator.userAgent+' '+navigator.platform) && navigator.maxTouchPoints>1);
+if (isAppleMobile) {
+  shortcutHint.hidden=true;
+  el('appleSteps').hidden=false;
+  shortcutOverlay.setAttribute('aria-labelledby','appleSteps');
+}
 let shortcutScrollY = 0;
 function showShortcutMode() {
   shortcutScrollY = window.scrollY;
@@ -229,7 +245,8 @@ function closeShortcutMode() {
 }
 if (params.get('pcardShortcut') === '1') showShortcutMode();
 createShortcutButton.addEventListener('click', () => {
-  if (isAndroid) {
+  const androidChrome = /Chrome\//i.test(navigator.userAgent) && !/Line\/|; wv|SamsungBrowser|EdgA|OPR\//i.test(navigator.userAgent);
+  if (isAndroid && !androidChrome) {
     const target = new URL(location.href);
     target.searchParams.set('pcardShortcut', '1');
     const intentUrl = 'intent://' + target.host + target.pathname + target.search + target.hash + '#Intent;scheme=' + target.protocol.slice(0, -1) + ';package=com.android.chrome;end';
