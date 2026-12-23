@@ -145,6 +145,7 @@ html body .dealer.memberHeader{flex-wrap:wrap;gap:4px 8px;white-space:normal;fon
 <dialog id="shareDialog" aria-labelledby="shareTitle">
 <strong id="shareTitle">將連結分享給朋友</strong>
 <textarea id="shareText" rows="6" readonly></textarea>
+<button type="button" id="sendAgain" hidden>分享</button>
 <button id="copyShare" type="button">複製連結和文字</button>
 <button id="closeShare" type="button">關閉</button>
 </dialog>
@@ -365,25 +366,71 @@ window.addEventListener('pageshow',e=>{if(e.persisted){shopRedirectStarted=false
 let sharing=false;
 const shareDialog=el('shareDialog'),shareText=el('shareText');
 const shareCaption='紐崔萊-安麗 數位版訂貨網址，點開後可以建立捷徑在手機桌面上很方便哦。';
+// Keep the old pc decoder for previously distributed cards.
+function originalCardUrl(){
+  const name=incomingName||OWNER_INFO.name;
+  const phone=incomingPhone||OWNER_INFO.phone;
+  const shop=incomingCode||OWNER_INFO.shop;
+  if(badCard||!compactCard(name,phone,shop))return '';
+  const url=new URL('https://0979215029.github.io/pcard/');
+  url.search=new URLSearchParams({interviewer:name,phone,shop}).toString();
+  return url.href;
+}
+const knownLinks=new Map([
+ ['https://0979215029.github.io/pcard/?interviewer=%E4%BE%AF%E5%8D%9A%E5%87%B1&phone=0936090990&shop=CA6E18962B6519C773C9EBAFD9D251AF','https://is.gd/DUIcGB']
+]);
+function shortenCard(longUrl){
+  // Isolate the cross-origin JSONP callback from the card and its local storage.
+  return new Promise((resolve,reject)=>{
+    const endpoint=new URL('https://is.gd/create.php');
+    endpoint.search=new URLSearchParams({format:'json',callback:'receiveCard',url:longUrl}).toString();
+    const frame=document.createElement('iframe');
+    frame.hidden=true;
+    frame.setAttribute('sandbox','allow-scripts');
+    frame.referrerPolicy='no-referrer';
+    function finish(value){
+      clearTimeout(timer);
+      window.removeEventListener('message',receive);
+      frame.remove();
+      if(typeof value==='string'&&/^https:\/\/is\.gd\/[A-Za-z0-9_]{5,30}$/.test(value))resolve(value);
+      else reject(new Error('無法建立短網址'));
+    }
+    function receive(e){if(e.source===frame.contentWindow)finish(e.data)}
+    const timer=setTimeout(()=>finish(null),12000);
+    window.addEventListener('message',receive);
+    frame.srcdoc='<meta name="referrer" content="no-referrer"><script>function receiveCard(data){parent.postMessage(data.shorturl||"", "*")}<\/script><script src="'+endpoint.href.replace(/&/g,'&amp;')+'" onerror="parent.postMessage(null, &quot;*&quot;)"><\/script>';
+    document.body.appendChild(frame);
+  });
+}
 el('shareCard').onclick=async()=>{
   if(sharing||shopClickBusy)return;
-  const key=compactCard(incomingName||OWNER_INFO.name,incomingPhone||OWNER_INFO.phone,incomingCode||OWNER_INFO.shop);
-  if(!key||badCard){alert('名片連結資料不完整，請重新開啟原始網址。');return;}
-  const link=new URL(location.href);
-  link.search='?pc='+key;
-  link.hash='';
-  const text=link.href+'\n'+shareCaption;
+  const url=originalCardUrl();
+  if(!url){alert('名片連結資料不完整，請重新開啟原始網址。');return;}
+  const btn=el('shareCard');
   sharing=true;
   clearTimeout(idleTimer);clearTimeout(secondBottomTimer);
   try{
+    let short=knownLinks.get(url);
+    if(!short){
+      btn.textContent='正在建立短網址…';
+      short=await shortenCard(url);
+      knownLinks.set(url,short);
+    }
+    const text=short+'\n'+shareCaption;
     if(navigator.share){
       try{await navigator.share({text});return}
       catch(err){if(err.name==='AbortError')return}
     }
     shareText.value=text;
+    el('sendAgain').hidden=!navigator.share;
     el('copyShare').textContent='複製連結和文字';
     shareDialog.showModal();
-  }finally{sharing=false;resetPcardIdleTimer()}
+  }catch{alert('is.gd 暫時無法建立短網址，請稍後再試。')}
+  finally{btn.textContent='將連結分享給朋友';sharing=false;resetPcardIdleTimer()}
+};
+el('sendAgain').onclick=async()=>{
+  try{await navigator.share({text:shareText.value});shareDialog.close()}
+  catch(err){if(err.name!=='AbortError')alert('請點「複製連結和文字」再貼給朋友。')}
 };
 el('copyShare').onclick=async()=>{
   shareText.focus();shareText.select();shareText.setSelectionRange(0,shareText.value.length);
