@@ -1,6 +1,7 @@
 <!doctype html>
 <html lang="zh-Hant">
 <head>
+<link rel="preconnect" href="https://hou-nutrition-cloud.flowytrout15.chatgpt.site" crossorigin>
 <link rel="preconnect" href="https://shop.amway.com.tw">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
@@ -114,8 +115,82 @@ body.cardBlocked .dealer {flex-wrap:wrap}
 body.cardBlocked .dealerNameField {flex:0 0 auto;overflow:visible}
 #ownerShop {margin:20px 12px calc(24px + env(safe-area-inset-bottom));font-size:clamp(19px,5.4vw,24px);padding:14px 8px}
 </style>
-</head>
+<style>
+#cardWait:not([hidden]){position:fixed;inset:0;z-index:2147483647;display:flex;align-items:center;justify-content:center;flex-direction:column;gap:18px;background:#f6faf6;color:#195337;font-weight:700;font-size:clamp(22px,6vw,30px);letter-spacing:.05em}
+#cardWait[hidden]{display:none!important}
+#cardWait span{width:42px;height:42px;border:4px solid #d6e9dc;border-top-color:#287944;border-radius:50%;animation:cardWaitSpin .85s linear infinite}
+@keyframes cardWaitSpin{to{transform:rotate(360deg)}}
+@media(prefers-reduced-motion:reduce){#cardWait span{animation:none}}
+body:has(#cardWait:not([hidden])){overflow:hidden}
+</style></head>
 <body class="cardLimited">
+<div id="cardWait" role="status" aria-live="polite"><span aria-hidden="true"></span>整理中 請稍等</div>
+<script>
+const params = new URLSearchParams(location.search);
+const CLOUD_ENDPOINT = 'https://hou-nutrition-cloud.flowytrout15.chatgpt.site/api/cloud';
+const OWNER_INFO = {name:'侯博凱',phone:'0936090990',shop:'70A10EF7BDCFC29141D9ED34A1BA8580'};
+// v1: shop byte count, phone length, binary shop, ASCII phone, UTF-8 dealer name.
+function compactCard(name,phone,shop){
+  if(!/^(?:[a-f0-9]{8}|[a-f0-9]{32})$/i.test(shop)||!/^\+?[0-9() -]{6,30}$/.test(phone)||!name||name.length>60)return '';
+  const code=shop.match(/../g).map(pair=>parseInt(pair,16));
+  const bytes=[code.length,phone.length,...code,...new TextEncoder().encode(phone+name)];
+  return '1'+btoa(String.fromCharCode(...bytes)).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'')+'z';
+}
+function restoreCard(key){
+  if(!/^1[A-Za-z0-9_-]{10,320}z$/.test(key))return false;
+  try{
+    const bytes=Uint8Array.from(atob(key.slice(1,-1).replace(/-/g,'+').replace(/_/g,'/')),c=>c.charCodeAt(0));
+    const end=2+bytes[0],split=end+bytes[1];
+    const shop=Array.from(bytes.slice(2,end),n=>n.toString(16).padStart(2,'0')).join('').toUpperCase();
+    const decoder=new TextDecoder('utf-8',{fatal:true});
+    const phone=decoder.decode(bytes.slice(end,split)),name=decoder.decode(bytes.slice(split));
+    if(compactCard(name,phone,shop)!==key)return false;
+    params.set('interviewer',name);params.set('phone',phone);params.set('shop',shop);
+    return true;
+  }catch{return false}
+}
+const badCard=params.has('pc')&&!restoreCard(params.get('pc'));
+const incomingName = (params.get('interviewer') || '').trim();
+const incomingPhone = (params.get('phone') || '').trim();
+const incomingCode = (params.get('shop') || params.get('d') || '').trim();
+let dealerName = OWNER_INFO.name;
+let dealerPhone = OWNER_INFO.phone;
+let personalCode = OWNER_INFO.shop;
+let pcardToken = '';
+let pcardBlocked = false;
+const blockedShop = 'https://shop.amway.com.tw/promotions/list?d=70A10EF7BDCFC29141D9ED34A1BA8580';
+let shopClickBusy = false;
+function makeVisitorId() {
+  const key = 'pcard.visitor.v1';
+  try { let value = localStorage.getItem(key); if (value && /^[a-f0-9-]{36}$/i.test(value)) return value; value = crypto.randomUUID(); localStorage.setItem(key, value); return value; } catch { return crypto.randomUUID(); }
+}
+const pcardVisitorId = makeVisitorId();
+async function pcardRequest(payload, token='') {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 8000);
+  try {
+    const response = await fetch(CLOUD_ENDPOINT, {method:'POST',mode:'cors',credentials:'omit',headers:{'Content-Type':'application/json',...(token?{Authorization:'Bearer '+token}:{})},body:JSON.stringify(payload),signal:controller.signal,keepalive:true});
+    let data; try { data = await response.json(); } catch { data = {}; }
+    if (!response.ok) { const error=new Error(data.error || '雲端管理連線失敗');error.status=response.status;throw error; }
+    return data;
+  } finally { clearTimeout(timer); }
+}
+const roleKey='pcard.role.v1.'+JSON.stringify([location.pathname,incomingName,incomingPhone,incomingCode.toUpperCase()]);
+let role=null,editing=false;
+try {role=JSON.parse(localStorage.getItem(roleKey));} catch {}
+if(role?.kind!=='guest' && !(role?.kind==='member' && role.number && role.fullName)) role=null;
+
+async function startCard(){
+  try{
+    const data=await pcardRequest({action:'pcardStart',name:incomingName,phone:incomingPhone,shop:incomingCode});
+    if(!data.token||typeof data.blocked!=='boolean')return null;
+    const member=!data.blocked&&role?.kind==='member'?{number:role.number,fullName:role.fullName}:undefined;
+    const view=pcardRequest({action:'pcardEvent',eventType:'view',visitorId:pcardVisitorId,member},data.token).catch(()=>null);
+    return {data,view,member};
+  }catch{return null}
+}
+const firstLoad=badCard?null:startCard();
+</script>
 <header class="dealerTop">
   <div class="dealer"><span class="dealerNameField"><span id="firstLabel">經銷商：</span><strong id="dealerName">未提供</strong></span><span class="dealerPhoneField"><span id="secondLabel">電話：</span><strong id="dealerPhone">未提供</strong></span></div>
   <button type="button" id="createShortcut" class="shortcutBtn">將購物網站在螢幕桌面放一個捷徑</button>
@@ -177,55 +252,6 @@ body.cardBlocked .dealerNameField {flex:0 0 auto;overflow:visible}
   </div>
 </div>
 <script>
-const params = new URLSearchParams(location.search);
-const CLOUD_ENDPOINT = 'https://hou-nutrition-cloud.flowytrout15.chatgpt.site/api/cloud';
-const OWNER_INFO = {name:'侯博凱',phone:'0936090990',shop:'70A10EF7BDCFC29141D9ED34A1BA8580'};
-// v1: shop byte count, phone length, binary shop, ASCII phone, UTF-8 dealer name.
-function compactCard(name,phone,shop){
-  if(!/^(?:[a-f0-9]{8}|[a-f0-9]{32})$/i.test(shop)||!/^\+?[0-9() -]{6,30}$/.test(phone)||!name||name.length>60)return '';
-  const code=shop.match(/../g).map(pair=>parseInt(pair,16));
-  const bytes=[code.length,phone.length,...code,...new TextEncoder().encode(phone+name)];
-  return '1'+btoa(String.fromCharCode(...bytes)).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'')+'z';
-}
-function restoreCard(key){
-  if(!/^1[A-Za-z0-9_-]{10,320}z$/.test(key))return false;
-  try{
-    const bytes=Uint8Array.from(atob(key.slice(1,-1).replace(/-/g,'+').replace(/_/g,'/')),c=>c.charCodeAt(0));
-    const end=2+bytes[0],split=end+bytes[1];
-    const shop=Array.from(bytes.slice(2,end),n=>n.toString(16).padStart(2,'0')).join('').toUpperCase();
-    const decoder=new TextDecoder('utf-8',{fatal:true});
-    const phone=decoder.decode(bytes.slice(end,split)),name=decoder.decode(bytes.slice(split));
-    if(compactCard(name,phone,shop)!==key)return false;
-    params.set('interviewer',name);params.set('phone',phone);params.set('shop',shop);
-    return true;
-  }catch{return false}
-}
-const badCard=params.has('pc')&&!restoreCard(params.get('pc'));
-const incomingName = (params.get('interviewer') || '').trim();
-const incomingPhone = (params.get('phone') || '').trim();
-const incomingCode = (params.get('shop') || params.get('d') || '').trim();
-let dealerName = OWNER_INFO.name;
-let dealerPhone = OWNER_INFO.phone;
-let personalCode = OWNER_INFO.shop;
-let pcardToken = '';
-let pcardBlocked = false;
-const blockedShop = 'https://shop.amway.com.tw/promotions/list?d=70A10EF7BDCFC29141D9ED34A1BA8580';
-let shopClickBusy = false;
-function makeVisitorId() {
-  const key = 'pcard.visitor.v1';
-  try { let value = localStorage.getItem(key); if (value && /^[a-f0-9-]{36}$/i.test(value)) return value; value = crypto.randomUUID(); localStorage.setItem(key, value); return value; } catch { return crypto.randomUUID(); }
-}
-const pcardVisitorId = makeVisitorId();
-async function pcardRequest(payload, token='') {
-  const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), 8000);
-  try {
-    const response = await fetch(CLOUD_ENDPOINT, {method:'POST',mode:'cors',credentials:'omit',headers:{'Content-Type':'application/json',...(token?{Authorization:'Bearer '+token}:{})},body:JSON.stringify(payload),signal:controller.signal,keepalive:true});
-    let data; try { data = await response.json(); } catch { data = {}; }
-    if (!response.ok) { const error=new Error(data.error || '雲端管理連線失敗');error.status=response.status;throw error; }
-    return data;
-  } finally { clearTimeout(timer); }
-}
 function applyPcardIdentity(data) {
   if(data.blocked===true) pcardBlocked=true;
   if(pcardBlocked){
@@ -252,17 +278,27 @@ function renderHeader(){
   el('dealerPhone').textContent=member?role.fullName:dealerPhone;
 }
 function limited(){return document.body.classList.contains('cardLimited')}
-async function initializePcard() {
+async function initializePcard(request=startCard()) {
+  el('cardWait').hidden=false;
   document.body.classList.add('cardLimited');
   el('pcardCloudNote').hidden=true;
   pcardToken='';
   try {
-    const data = await pcardRequest({action:'pcardStart',name:incomingName,phone:incomingPhone,shop:incomingCode});
-    pcardToken = data.token;
+    const result=await request;
+    if(!result)throw Error('連線失敗');
+    const {data,view,member}=result;
+    pcardToken=data.token;
     applyPcardIdentity(data);
-    const view=await sendEvent('view');
-    applyPcardIdentity({...data,...view});
-    if(!pcardBlocked && view.blocked!==false && data.blocked!==false) throw Error();
+    if(member){
+      const access=await view;
+      if(typeof access?.blocked!=='boolean')throw Error('無法確認會員');
+      applyPcardIdentity({...data,...access});
+    }else{
+      // Guest access was checked by pcardStart. Tracking need not block rendering.
+      void view.then(info=>{
+        if(info?.blocked===true&&pcardToken===data.token)applyPcardIdentity(info);
+      });
+    }
     if(!pcardBlocked){
       checkedRole=roleId();
       checkedAt=Date.now();
@@ -276,16 +312,13 @@ async function initializePcard() {
     note.textContent = '管理連線暫時無法確認，請重新整理頁面再試。';
     note.hidden = false;
   } finally {
+    el("cardWait").hidden=true;
     fitBottomBar();
     resetPcardIdleTimer();
   }
 }
 const el=id=>document.getElementById(id);
 const roleBox=el('roleBox'), roleForm=el('roleForm');
-const roleKey='pcard.role.v1.'+JSON.stringify([location.pathname,incomingName,incomingPhone,incomingCode.toUpperCase()]);
-let role=null,editing=false;
-try {role=JSON.parse(localStorage.getItem(roleKey));} catch {}
-if(role?.kind!=='guest' && !(role?.kind==='member' && role.number && role.fullName)) role=null;
 renderHeader();
 el('changeRole').hidden=!role;
 function sendEvent(eventType){
@@ -596,7 +629,7 @@ const bottomBar = document.querySelector('.bottomBar');
 function fitBottomBar() { document.body.style.paddingBottom = (bottomBar.offsetHeight + 66) + 'px'; }
 fitBottomBar();
 window.addEventListener('resize', fitBottomBar);
-ready=initializePcard();
+ready=initializePcard(firstLoad);
 ready.then(()=>{if(!limited() && params.get('pcardShortcut')==='1')showShortcutMode()});
 window.addEventListener('pageshow',event=>{
   if(event.persisted && !pcardBlocked) ready=initializePcard();
