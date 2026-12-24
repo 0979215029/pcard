@@ -1,6 +1,7 @@
 <!doctype html>
 <html lang="zh-Hant">
 <head>
+<link rel="preconnect" href="https://shop.amway.com.tw">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <script>if(/Line\/|LIFF/i.test(navigator.userAgent))document.documentElement.classList.add("lineInApp");</script>
@@ -221,7 +222,7 @@ async function pcardRequest(payload, token='') {
   try {
     const response = await fetch(CLOUD_ENDPOINT, {method:'POST',mode:'cors',credentials:'omit',headers:{'Content-Type':'application/json',...(token?{Authorization:'Bearer '+token}:{})},body:JSON.stringify(payload),signal:controller.signal,keepalive:true});
     let data; try { data = await response.json(); } catch { data = {}; }
-    if (!response.ok) throw new Error(data.error || '雲端管理連線失敗');
+    if (!response.ok) { const error=new Error(data.error || '雲端管理連線失敗');error.status=response.status;throw error; }
     return data;
   } finally { clearTimeout(timer); }
 }
@@ -262,7 +263,12 @@ async function initializePcard() {
     const view=await sendEvent('view');
     applyPcardIdentity({...data,...view});
     if(!pcardBlocked && view.blocked!==false && data.blocked!==false) throw Error();
-    if(!pcardBlocked)document.body.classList.remove('cardLimited');
+    if(!pcardBlocked){
+      checkedRole=roleId();
+      checkedAt=Date.now();
+      document.body.classList.remove('cardLimited');
+      void drainShopQueue();
+    }
   } catch {
     if(pcardBlocked)return;
     applyPcardIdentity(OWNER_INFO);
@@ -293,7 +299,7 @@ if(badCard){
 let ready;
 el('ownerShop').href=blockedShop;
 el('ownerShop').onclick=()=>{
-  if(pcardBlocked && pcardToken) void sendEvent('shop').catch(()=>{});
+  if(pcardBlocked && pcardToken) queueTrip();
 };
 const createShortcutButton = document.getElementById('createShortcut');
 const shortcutHint = document.getElementById('shortcutHint');
@@ -375,31 +381,105 @@ roleForm.onsubmit=e=>{
   else ready=initializePcard();
 };
 const baseShop='https://shop.amway.com.tw/category/p1000';
-const fallbackShop=baseShop+'?d=CA6E18962B6519C773C9EBAFD9D251AF';
+let checkedAt=0,checkedRole='',checking=null;
+function roleId(){
+  return role?.kind==='member'?JSON.stringify([role.number,role.fullName]):'guest';
+}
+// Keep the last confirmed route fresh without delaying an ordinary click.
+function refreshRoute(){
+  if(checking)return checking;
+  const key=roleId(),token=pcardToken;
+  checking=(async()=>{
+    try{
+      const data=await sendEvent('view');
+      if(token!==pcardToken||key!==roleId())return false;
+      applyPcardIdentity(data);
+      if(pcardBlocked||data.blocked!==false)return false;
+      checkedRole=key;checkedAt=Date.now();return true;
+    }catch(error){
+      if(error.status===401&&!pcardBlocked)await (ready=initializePcard());
+      return !limited()&&checkedRole===roleId()&&Date.now()-checkedAt<90000;
+    }finally{checking=null;}
+  })();
+  return checking;
+}
+function warmRoute(){
+  if(!document.hidden&&!limited()&&!roleBox.open&&!shopRedirectStarted&&Date.now()-checkedAt>=60000)void refreshRoute();
+}
+setInterval(warmRoute,30000);
+document.addEventListener('visibilitychange',warmRoute);
+window.addEventListener('focus',warmRoute);
+
+// Retry only requests known not to have been processed. The current server
+// increments trips per request and cannot deduplicate a lost acknowledgement.
+const pendingKey='pcard.unsent.v1.'+roleKey;
+let draining=false;
+function pendingTrips(){
+  try{return JSON.parse(localStorage.getItem(pendingKey)||'[]')}catch{return []}
+}
+function rememberTrip(trip){
+  try{localStorage.setItem(pendingKey,JSON.stringify([...pendingTrips(),trip]))}catch{}
+}
+function tripPayload(){
+  const member=!pcardBlocked&&role?.kind==='member'?{number:role.number,fullName:role.fullName}:undefined;
+  return {action:'pcardEvent',eventType:'shop',visitorId:pcardVisitorId,member};
+}
+async function reportTrip(trip){
+  if(navigator.onLine===false){rememberTrip(trip);return}
+  const token=pcardToken;
+  try{
+    const data=await pcardRequest(trip,token);
+    if(data.blocked&&token===pcardToken&&(!trip.member||roleId()===JSON.stringify([trip.member.number,trip.member.fullName])))applyPcardIdentity(data);
+  }catch(error){
+    if(error.status===401||error.status===429){
+      rememberTrip(trip);
+      if(error.status===401&&token===pcardToken&&!pcardBlocked&&!draining)ready=initializePcard();
+    }
+  }
+}
+function queueTrip(){void reportTrip(tripPayload())}
+async function drainShopQueue(){
+  if(draining||navigator.onLine===false||!pcardToken)return;
+  draining=true;
+  try{
+    const trips=pendingTrips();
+    for(const trip of trips){
+      const list=pendingTrips();if(!list.length)break;
+      list.shift();localStorage.setItem(pendingKey,JSON.stringify(list));
+      if(trip.action==='pcardEvent'&&trip.eventType==='shop')await reportTrip(trip);
+    }
+  }catch{}finally{draining=false}
+}
+window.addEventListener('online',()=>void drainShopQueue());
 async function enterShop(automatic=false){
   if(limited()||sharing||shareDialog.open||(automatic&&document.hidden)||shopClickBusy||shopRedirectStarted||roleBox.open||!shortcutOverlay.hidden)return;
   if(!role){chooseRole(false);return;}
   shopClickBusy=shopRedirectStarted=true;
   clearTimeout(idleTimer);clearTimeout(secondBottomTimer);
-  const popup=automatic?null:window.open('about:blank','_blank');
-  let target=fallbackShop;
+  let sameTab=false;
   try{
-    await ready;
-    if(!pcardToken)throw Error();
-    const data=await sendEvent('shop');
-    applyPcardIdentity(data);
-    if(!pcardBlocked && data.blocked===false){
-      if(role.kind==='member')target=baseShop;
-      else if(data.shop)target=baseShop+'?d='+encodeURIComponent(data.shop);
+    if(checkedRole!==roleId()||Date.now()-checkedAt>=90000){
+      const btn=el('storeLink'),label=btn.textContent;
+      btn.textContent='正在確認購物資格…';
+      let ok;
+      try{ok=await refreshRoute()}finally{btn.textContent=label}
+      if(pcardBlocked){sameTab=true;queueTrip();location.assign(blockedShop);return}
+      if(!ok||limited()||checkedRole!==roleId()){
+        const note=el('pcardCloudNote');
+        note.textContent='暫時無法確認購物資格，請再試一次。';note.hidden=false;return;
+      }
+      if(document.hidden)return;
+      sameTab=true;
     }
-  }catch{pcardToken='';}
-  if(pcardBlocked)target=blockedShop;
-  shopClickBusy=false;
-  if(popup&&!popup.closed){
-    popup.opener=null;
-    popup.location.replace(target);
-    shopRedirectStarted=false;
-  }else location.assign(target);
+    const target=role.kind==='member'?baseShop:baseShop+'?d='+encodeURIComponent(personalCode);
+    const popup=automatic||sameTab?null:window.open(target,'_blank');
+    if(popup){try{popup.opener=null}catch{}}
+    queueTrip();
+    if(!popup){sameTab=true;location.assign(target)}
+  }finally{
+    shopClickBusy=false;
+    if(!sameTab)shopRedirectStarted=false;
+  }
 }
 el('storeLink').onclick=el('enter').onclick=()=>void enterShop(false);
 window.addEventListener('pageshow',e=>{if(e.persisted){shopRedirectStarted=false;clearTimeout(idleTimer);}});
