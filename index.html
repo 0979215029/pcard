@@ -45,7 +45,20 @@ body{margin:0;background:#f3f6f3;color:#24332b;font-family:Arial,'Noto Sans TC',
 .enterHint{position:absolute;left:10px;top:-44px;z-index:3;display:inline-flex;align-items:center;gap:5px;padding:6px 10px;background:linear-gradient(135deg,#ff913d 0%,#f04b27 100%);color:#fff;border:2px solid #fff;border-radius:999px;box-shadow:0 3px 9px #8e2d174d;font-size:14px;line-height:1;font-weight:900;letter-spacing:.5px;white-space:nowrap;animation:enterHintMotion 1.15s ease-in-out infinite}
 @keyframes enterHintMotion{0%,100%{transform:translateY(0) scale(1)}50%{transform:translateY(-5px) scale(1.05)}}
 @media(prefers-reduced-motion:reduce){.enterHint{animation:none}}
-.bottomBar{position:fixed;left:0;right:0;bottom:0;z-index:100;background:rgba(255,255,255,.97);padding:10px 12px calc(8px + env(safe-area-inset-bottom));border-top:1px solid #cbd8c8;box-shadow:0 -5px 18px #173c2a24;backdrop-filter:blur(8px)}
+.bottomBar{
+ position:fixed;left:0;right:0;bottom:0;z-index:100;
+ padding:14px 12px 9px;padding-bottom:calc(9px + env(safe-area-inset-bottom));
+ background:#d8f4e2;
+ background:linear-gradient(180deg,#c1ecd3 0%,#e5f9ec 43%,#d4f2df 100%);
+ border-top:3px solid #35966a;border-radius:17px 17px 0 0;
+ box-shadow:0 -5px 16px rgba(13,78,49,.24),inset 0 2px 1px #fff,inset 0 -3px 6px rgba(30,108,69,.09)
+}
+.bottomBar .order-note{margin-top:12px;color:#143c2d}
+.bottomBar .order-note>div:last-child{color:#095933;font-weight:700}
+@media(max-width:350px){
+ .bottomBar #shopTools .enterHint{padding:9px 8px;font-size:16px}
+ .bottomBar #changeRole{padding:9px 8px;font-size:15px}
+}
 .cloudNote{margin:6px 0 0;color:#9b2c2c;font-size:12px;line-height:1.4}
 .order-bar{position:relative;display:block;text-align:center;background:linear-gradient(180deg,#48a2ff 0%,#1875e5 42%,#0756b8 100%);color:#fff;text-decoration:none;padding:8px 12px 10px;border:1px solid #0752a9;border-radius:12px;box-shadow:0 6px 0 #06448f,0 10px 18px #06448f55,inset 0 2px 0 #ffffff88;font-size:12px;font-weight:bold;white-space:nowrap;text-shadow:0 1px 2px #063e7a88;transform:translateY(-2px);animation:orderBarFloat 2.8s ease-in-out infinite;transition:transform .16s ease,box-shadow .16s ease,filter .16s ease;isolation:isolate}
 .order-bar:hover{filter:brightness(1.06);transform:translateY(-4px);box-shadow:0 8px 0 #06448f,0 13px 20px #06448f55,inset 0 2px 0 #ffffff88;animation-play-state:paused}
@@ -74,7 +87,7 @@ h1{margin:7px 0 10px;text-align:center;color:#287944;font-size:16px}
 @media(max-width:520px){main{padding:10px 14px 20px}}
  
 #storeLink{width:100%;cursor:pointer;font-family:inherit}
-#shopTools{display:flex;align-items:center;justify-content:space-between;margin:-54px 0 10px;gap:5px}
+#shopTools{display:flex;align-items:center;justify-content:space-between;position:absolute;left:12px;right:12px;bottom:100%;margin:0 0 9px;gap:5px}
 #shopTools .enterHint{position:static;cursor:pointer;padding:10px 14px;font-size:clamp(17px,5.5vw,24px);gap:4px}
 #changeRole{background:#fff;color:#0752a9;border:2px solid #1462ad;border-radius:24px;font:bold 16px sans-serif;padding:10px 12px;cursor:pointer;white-space:nowrap}
 #roleBox{width:min(92vw,410px);max-height:90dvh;border:none;border-radius:20px;padding:20px;color:#173545;box-shadow:0 12px 44px #00163833}
@@ -91,7 +104,7 @@ h1{margin:7px 0 10px;text-align:center;color:#287944;font-size:16px}
 #roleBox button{padding:12px;border:none;border-radius:10px;color:#23435a;background:#edf2f5;font:bold 16px sans-serif;cursor:pointer}
 #roleBox button[type=submit]{flex:1;background:#075dbd;color:white}
 body:has(#roleBox[open]){overflow:hidden}
-body:has(.bottomBar) .bottomBar{padding-top:10px}
+
 html body .dealer.memberHeader{flex-wrap:wrap;gap:4px 8px;white-space:normal;font-size:clamp(15px,4.6vw,22px);line-height:1.4;text-size-adjust:100%;-webkit-text-size-adjust:100%}
 .dealer.memberHeader>span{flex:0 0 auto;max-width:100%;overflow:visible;overflow-wrap:anywhere}
 #shortcutOverlay{overflow-y:auto;touch-action:pan-y}
