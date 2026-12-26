@@ -193,6 +193,7 @@ function makeVisitorId() {
   try { let value = localStorage.getItem(key); if (value && /^[a-f0-9-]{36}$/i.test(value)) return value; value = crypto.randomUUID(); localStorage.setItem(key, value); return value; } catch { return crypto.randomUUID(); }
 }
 const pcardVisitorId = makeVisitorId();
+const pageId = crypto.randomUUID();
 async function pcardRequest(payload, token='') {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), 8000);
@@ -213,7 +214,7 @@ async function startCard(){
     const data=await pcardRequest({action:'pcardStart',name:incomingName,phone:incomingPhone,shop:incomingCode});
     if(!data.token||typeof data.blocked!=='boolean')return null;
     const member=!data.blocked&&role?.kind==='member'?{number:role.number,fullName:role.fullName}:undefined;
-    const view=pcardRequest({action:'pcardEvent',eventType:'view',visitorId:pcardVisitorId,member},data.token).catch(()=>null);
+    const view=pcardRequest({action:'pcardEvent',pageId,eventType:'view',visitorId:pcardVisitorId,member},data.token).catch(()=>null);
     return {data,view,member};
   }catch{return null}
 }
@@ -351,7 +352,7 @@ renderHeader();
 el('changeRole').hidden=!role;
 function sendEvent(eventType){
   const member=!pcardBlocked && role?.kind==='member'?{number:role.number,fullName:role.fullName}:undefined;
-  return pcardRequest({action:'pcardEvent',eventType,visitorId:pcardVisitorId,member},pcardToken);
+  return pcardRequest({action:'pcardEvent',pageId,eventType,visitorId:pcardVisitorId,member},pcardToken);
 }
 if(badCard){
   document.body.replaceChildren(document.createTextNode('名片連結不完整，請向朋友索取完整連結。'));
@@ -483,7 +484,7 @@ function rememberTrip(trip){
 }
 function tripPayload(){
   const member=!pcardBlocked&&role?.kind==='member'?{number:role.number,fullName:role.fullName}:undefined;
-  return {action:'pcardEvent',eventType:'shop',visitorId:pcardVisitorId,member};
+  return {action:'pcardEvent',pageId,tripId:crypto.randomUUID(),eventType:'shop',visitorId:pcardVisitorId,member};
 }
 async function reportTrip(trip){
   if(navigator.onLine===false){rememberTrip(trip);return}
