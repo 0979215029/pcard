@@ -135,7 +135,8 @@ html body .dealer.memberHeader{flex-wrap:wrap;gap:4px 8px;white-space:normal;fon
 <style>
 body.cardLimited .fullCardIntro,body.cardLimited main,body.cardLimited .bottomBar,
 body.cardLimited #shareCard,body.cardLimited #createShortcut,body.cardLimited #shortcutOverlay,
-body.cardLimited .dealer,body.cardBlocked #changeRole,body.cardBlocked #pcardCloudNote{display:none!important}
+body.cardLimited .dealer,body.cardBlocked #changeRole,body.cardBlocked #pcardCloudNote,
+body.cardBlocked main,body.cardBlocked .bottomBar .memberOffer{display:none!important}
 body.cardLimited{padding-bottom:0!important;background:white}
 </style>
 <style>
@@ -288,7 +289,7 @@ const firstLoad=startCard();
   <div class="order-note">
     <div>左上≡是總目錄、中上👤是送貨進度、右上🛒是結帳</div>
     <div>首次使用先免費註冊，以後只要手機號碼認證即可宅配、商店取貨、刷卡或貨到付款。</div>
-    <div>☆找我辦會員另有優惠</div>
+    <div class="memberOffer">☆找我辦會員另有優惠</div>
   </div>
 </div>
 <dialog id="roleBox" aria-labelledby="roleTitle">
@@ -639,9 +640,9 @@ function ownerCardUrl(){
   url.search=new URLSearchParams({interviewer:'博凱',phone:OWNER_INFO.phone,shop:OWNER_INFO.shop}).toString();
   return url.href;
 }
-el('shareCard').onclick=()=>shareMallCard(pcardBlocked);
-async function shareMallCard(ownerOnly){
-  if(ownerOnly!==pcardBlocked)return;
+el('shareCard').onclick=shareMallCard;
+async function shareMallCard(){
+  const ownerOnly=pcardBlocked||invalidShop;
   if(sharing||shopClickBusy)return;
   const url=ownerOnly?ownerCardUrl():originalCardUrl();
   if(!url){alert('名片連結資料不完整，請重新開啟原始網址。');return;}
@@ -652,10 +653,10 @@ async function shareMallCard(ownerOnly){
     let short=knownLinks.get(url);
     if(!short){
       btn.textContent='正在建立短網址…';
-      try{short=await shortenCard(url);knownLinks.set(url,short)}
-      catch(error){if(!ownerOnly)throw error;short=url}
+      short=await shortenCard(url);
+      knownLinks.set(url,short);
     }
-    if(ownerOnly!==pcardBlocked)return;
+    if(ownerOnly!==(pcardBlocked||invalidShop))return;
     el('shareTitle').textContent=ownerOnly?'分享商城':'將連結分享給朋友';
     const text=short+'\n'+shareCaption;
     if(navigator.share){
