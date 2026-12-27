@@ -141,7 +141,9 @@ body.cardBlocked #pcardCloudNote {display:none!important}
 body.cardLimited {padding-bottom:0!important;background:white}
 body.cardBlocked .dealer {flex-wrap:wrap;white-space:normal;gap:6px 14px}
 body.cardBlocked .dealer>span {flex:0 1 auto;overflow-wrap:anywhere;min-width:0;overflow:visible}
-body.cardBlocked #createShortcut {display:block;margin:16px auto 10px;width:100%;min-height:44px}
+#blockedNumberField[hidden]{display:none!important}
+body.cardBlocked #blockedNumberField{flex-basis:100%}
+body.cardBlocked #createShortcut {display:block;margin:8px auto 10px;width:100%;min-height:44px}
 body.cardBlocked .dealerTop{border:0}
 #ownerActions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;padding:4px 12px calc(20px + env(safe-area-inset-bottom))}
 #ownerActions>*{display:flex;align-items:center;justify-content:center;text-align:center;background:#145897;color:white;font:700 19px/1.3 Arial,sans-serif;border:0;border-radius:10px;min-height:52px;text-decoration:none;padding:10px 3px;cursor:pointer}
@@ -275,7 +277,7 @@ const firstLoad=startCard();
 })();
 </script>
 <header class="dealerTop">
-  <div class="dealer"><span class="dealerNameField"><span id="firstLabel">經銷商：</span><strong id="dealerName">未提供</strong></span><span class="dealerPhoneField"><span id="secondLabel">電話：</span><strong id="dealerPhone">未提供</strong></span></div>
+  <div class="dealer"><span class="dealerNameField"><span id="firstLabel">經銷商：</span><strong id="dealerName">未提供</strong></span><span class="dealerPhoneField"><span id="secondLabel">電話：</span><strong id="dealerPhone">未提供</strong></span><span id="blockedNumberField" hidden>會員編號：<strong id="blockedNumber"></strong></span></div>
   <button type="button" id="createShortcut" class="shortcutBtn">將購物網站在螢幕桌面放一個捷徑</button>
   <button type="button" id="shareCard" class="shortcutBtn">將連結分享給朋友</button>
   <p id="pcardCloudNote" class="cloudNote" hidden></p>
@@ -343,7 +345,6 @@ function applyPcardIdentity(data) {
   if(pcardBlocked){
     data={name:rawName||'未提供',phone:rawPhone||'未提供',shop:OWNER_INFO.shop};
     createShortcutButton.textContent='建立桌面捷徑';
-    document.querySelector('.dealerTop').appendChild(createShortcutButton);
     document.body.classList.add('cardLimited','cardBlocked');
     clearTimeout(idleTimer);
     clearTimeout(secondBottomTimer);
@@ -359,11 +360,16 @@ function applyPcardIdentity(data) {
   renderHeader();
 }
 function renderHeader(){
+  const blockedMember=pcardBlocked && role?.kind==='member' &&
+    typeof role.fullName==='string' && !!role.fullName.trim() &&
+    typeof role.number==='string' && !!role.number.trim();
+  el('blockedNumberField').hidden=!blockedMember;
+  el('blockedNumber').textContent=blockedMember?role.number.trim():'';
   const member=!pcardBlocked && role?.kind==='member';
   document.querySelector('.dealer').classList.toggle('memberHeader',member);
-  el('firstLabel').textContent=member?'會員編號：':'經銷商：';
+  el('firstLabel').textContent=blockedMember?'會員姓名：':member?'會員編號：':pcardBlocked?'姓名：':'經銷商：';
   el('secondLabel').textContent=member?'會員姓名：':'電話：';
-  el('dealerName').textContent=member?role.number:dealerName;
+  el('dealerName').textContent=blockedMember?role.fullName.trim():member?role.number:dealerName;
   el('dealerPhone').textContent=member?role.fullName:dealerPhone;
 }
 function limited(){return document.body.classList.contains('cardLimited')}
