@@ -146,7 +146,14 @@ body.cardLimited{padding-bottom:0!important;background:white}
 @keyframes cardWaitSpin{to{transform:rotate(360deg)}}
 @media(prefers-reduced-motion:reduce){#cardWait span{animation:none}}
 body:has(#cardWait:not([hidden])){overflow:hidden}
-</style></head>
+</style><style>
+html body #localContact,html body #dealerContact{display:flex;align-items:center;gap:6px;flex-wrap:wrap;font-size:15px!important;line-height:1.4;margin:3px 0}
+#localContact strong,#dealerContact strong{overflow-wrap:anywhere}
+html body .callLine,html body .callPhone{display:inline-flex;align-items:center;justify-content:center;min-height:40px;padding:0 10px;color:white!important;background:#15599c;border-radius:10px;text-decoration:none;font:bold 15px/1.3 sans-serif;white-space:nowrap}
+html body .callLine{background:#008542}
+html body.cardLimited #dealerContact,html body .dealer[hidden]{display:none!important}
+</style>
+</head>
 <body class="cardLimited">
 <div id="cardWait" role="status" aria-live="polite"><span aria-hidden="true"></span>整理中 請稍等</div>
 <script>
@@ -193,6 +200,40 @@ if(invalidShop){
     history.replaceState(history.state,'',corrected.href);
   }catch{}
 }
+function publicProfile(base,query){
+ const key='contact.v1.'+JSON.stringify([base.name.trim(),base.phone.trim(),base.shop.toUpperCase()]);
+ const validLine=s=>/^https:\/\/(?:line\.me\/(?:R\/)?ti\/p\/|lin\.ee\/)[a-zA-Z0-9_.~@%-]+\/?(?:\?[^\s#]*)?$/.test(s)&&s.length<=512;
+ function validate(v){
+  if(!v||typeof v!=='object')return {};
+  const x={};
+  if(typeof v.n==='string'&&v.n.trim()&&v.n.length<=60)x.n=v.n.trim();
+  if(typeof v.l==='string'&&validLine(v.l))x.l=v.l;
+  if(typeof v.p==='string'&&(/^0\d{9}$/.test(v.p)||(!v.p&&x.l)))x.p=v.p;
+  return x;
+ }
+ let settings={};
+ try{settings=validate(JSON.parse(localStorage.getItem(key)))}catch{}
+ if(query&&query.has('contact')){try{settings=validate(JSON.parse(query.get('contact')))}catch{settings={}}}
+ function current(){
+  return {name:settings.n||base.name,phone:settings.p===undefined?base.phone:settings.p,line:settings.l};
+ }
+ function draw(box,label,override){
+  const v=override||current();
+  box.textContent='';
+  const title=document.createElement('strong');
+  title.textContent=label+(v.name||'未提供');box.appendChild(title);
+  function link(text,href,kind){
+   const a=document.createElement('a');a.textContent=text;a.href=href;a.className=kind;a.rel='noreferrer';box.appendChild(a);
+  }
+  if(/^\+?[\d ()-]{6,30}$/.test(v.phone))link('☎ '+v.phone,'tel:'+v.phone.replace(/[ ()-]/g,''),'callPhone');
+  if(v.line)link('LINE 聯絡我',v.line,'callLine');
+ }
+ return {current,draw,validLine,get:()=>settings,
+ save(v){localStorage.setItem(key,JSON.stringify(v));settings=v},
+ attach(url){if(Object.keys(settings).length)url.searchParams.set('contact',JSON.stringify(settings))}
+ };
+}
+const displayProfile=publicProfile({name:incomingName,phone:incomingPhone,shop:incomingCode},invalidShop?null:params);
 let dealerName = OWNER_INFO.name;
 let dealerPhone = OWNER_INFO.phone;
 let personalCode = incomingCode;
@@ -267,6 +308,7 @@ const firstLoad=startCard();
 })();
 </script>
 <header class="dealerTop">
+  <div id="dealerContact"></div>
   <div class="dealer"><span class="dealerNameField"><span id="firstLabel">經銷商：</span><strong id="dealerName">未提供</strong></span><span class="dealerPhoneField"><span id="secondLabel">電話：</span><strong id="dealerPhone">未提供</strong></span></div>
   <button type="button" id="createShortcut" class="shortcutBtn">將購物網站在螢幕桌面放一個捷徑</button>
   <button type="button" id="shareCard" class="shortcutBtn">將連結分享給朋友</button>
@@ -353,6 +395,10 @@ function renderHeader(){
     typeof role.fullName==='string' && !!role.fullName.trim() &&
     typeof role.number==='string' && !!role.number.trim();
   document.querySelector('.dealer').classList.toggle('memberHeader',member);
+  document.querySelector('.dealer').hidden=!member;
+  const box=el('dealerContact');
+  displayProfile.draw(box,pcardBlocked?'姓名：':'經銷商：',pcardBlocked||invalidShop?{name:dealerName,phone:dealerPhone}:null);
+  box.onclick=()=>{clearTimeout(idleTimer);clearTimeout(secondBottomTimer)};
   el('firstLabel').textContent=member?'會員編號：':pcardBlocked?'姓名：':'經銷商：';
   el('secondLabel').textContent=member?'會員姓名：':'電話：';
   el('dealerName').textContent=member?role.number.trim():dealerName;
@@ -598,7 +644,7 @@ el('storeLink').onclick=el('enter').onclick=()=>void enterShop(false);
 window.addEventListener('pageshow',e=>{if(e.persisted){shopRedirectStarted=false;clearTimeout(idleTimer);}});
 let sharing=false;
 const shareDialog=el('shareDialog'),shareText=el('shareText');
-const shareCaption='紐崔萊-安麗 數位版訂貨網址，點開後可以建立捷徑在手機桌面上很方便哦。';
+const shareCaption='數位版訂貨名片，請設為公告並放在記事本裡；點開後先點上方黃色-建立捷徑在手機桌面，以後就不用在Line找連結；如果朋友有需要，請點分享給對方，感謝您的幫忙與支持';
 // Keep the old pc decoder for previously distributed cards.
 function originalCardUrl(){
   const name=incomingName||OWNER_INFO.name;
@@ -607,6 +653,7 @@ function originalCardUrl(){
   if(!name||name.length>60||!/^\+?[0-9() -]{6,30}$/.test(phone))return '';
   const url=new URL('https://0979215029.github.io/pcard/');
   url.search=new URLSearchParams({interviewer:name,phone,shop}).toString();
+  displayProfile.attach(url);
   return url.href;
 }
 const knownLinks=new Map([
