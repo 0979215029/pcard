@@ -230,7 +230,7 @@ function publicProfile(base,query){
  }
  return {current,draw,validLine,get:()=>settings,
  save(v){localStorage.setItem(key,JSON.stringify(v));settings=v},
- attach(url){if(Object.keys(settings).length)url.searchParams.set('contact',JSON.stringify(settings))}
+ attach(url){url.searchParams.set('contact',JSON.stringify(settings))}
  };
 }
 const displayProfile=publicProfile({name:incomingName,phone:incomingPhone,shop:incomingCode},invalidShop?null:params);
@@ -684,9 +684,21 @@ function shortenCard(longUrl){
     document.body.appendChild(frame);
   });
 }
+function shopShareText(short,cardUrl){
+ const q=new URL(cardUrl).searchParams;
+ const base={name:q.get('interviewer')||'',phone:q.get('phone')||'',shop:q.get('shop')||''};
+ if(!q.has('contact'))q.set('contact','{}');
+ const info=publicProfile(base,q).current();
+ const lines=[short,shareCaption,'姓名：'+info.name];
+ if(info.phone)lines.push('電話：'+info.phone);
+ if(info.line)lines.push('LINE：'+info.line);
+ return lines.join('\n');
+}
+const ownerShareLine='https://line.me/ti/p/q6U8Q4-yoV';
 function ownerCardUrl(){
   const url=new URL('https://0979215029.github.io/pcard/');
   url.search=new URLSearchParams({interviewer:'博凱',phone:OWNER_INFO.phone,shop:OWNER_INFO.shop}).toString();
+  url.searchParams.set('contact',JSON.stringify({l:ownerShareLine}));
   return url.href;
 }
 el('shareCard').onclick=shareMallCard;
@@ -707,7 +719,7 @@ async function shareMallCard(){
     }
     if(ownerOnly!==(pcardBlocked||invalidShop))return;
     el('shareTitle').textContent=ownerOnly?'分享商城':'將連結分享給朋友';
-    const text=short+'\n'+shareCaption;
+    const text=shopShareText(short,url);
     if(navigator.share){
       try{await navigator.share({text});return}
       catch(err){if(err.name==='AbortError')return}
