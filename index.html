@@ -893,18 +893,8 @@ function shortenCard(longUrl) {
         document.body.appendChild(frame);
     });
 }
-function shopShareText(short, cardUrl) {
-    const q = new URL(cardUrl).searchParams;
-    const base = { name: q.get('interviewer') || '', phone: q.get('phone') || '', shop: q.get('shop') || '' };
-    if (!q.has('contact'))
-        q.set('contact', '{}');
-    const info = publicProfile(base, q).current();
-    const lines = [short, shareCaption, '姓名：' + info.name];
-    if (info.phone)
-        lines.push('電話：' + info.phone);
-    if (info.line)
-        lines.push('LINE：' + info.line);
-    return lines.join('\n');
+function shopShareText(short) {
+    return short + '\n' + shareCaption;
 }
 const ownerShareLine = 'https://line.me/ti/p/q6U8Q4-yoV';
 function ownerCardUrl() {
@@ -949,7 +939,7 @@ async function shareMallCard() {
         if (ownerOnly !== (pcardBlocked || invalidShop))
             return;
         el('shareTitle').textContent = ownerOnly ? '分享商城' : '將連結分享給朋友';
-        const text = shopShareText(short, url);
+        const text = shopShareText(short);
         if (navigator.share) {
             try {
                 await navigator.share({ text });
