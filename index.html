@@ -202,16 +202,9 @@ html body .dealer.memberHeader{flex-wrap:wrap;gap:4px 8px;white-space:normal;fon
 </style>
 <style>
 body.cardLimited .fullCardIntro,body.cardLimited main,body.cardLimited .bottomBar,
-body.cardLimited .mallActions,body.cardLimited #shortcutOverlay,
+body.cardLimited #shareCard,body.cardLimited #createShortcut,body.cardLimited #shortcutOverlay,
 body.cardLimited .dealer,body.cardBlocked #changeRole,body.cardBlocked #pcardCloudNote,
 body.cardBlocked main,body.cardBlocked .bottomBar .memberOffer{display:none!important}
-.mallActions{display:flex;margin:7px 0 10px}
-.dealerTop .mallActions .shortcutBtn{
-  flex:1 1 0;min-width:0;margin:0;padding:8px 2px;
-  font-size:5.3vw;font-size:min(5.3vw,20px);max-height:none;
-  line-height:1.3;text-align:center;white-space:pre-line;cursor:pointer
-}
-.dealerTop .mallActions #shareCard{margin-left:10px}
 body.cardLimited{padding-bottom:0!important;background:white}
 </style>
 <style>
@@ -432,12 +425,8 @@ const firstLoad = firstPaint.then(() => startCard());
 <header class="dealerTop">
   <div id="dealerContact"></div>
   <div class="dealer"><span class="dealerNameField"><span id="firstLabel">經銷商：</span><strong id="dealerName">未提供</strong></span><span class="dealerPhoneField"><span id="secondLabel">電話：</span><strong id="dealerPhone">未提供</strong></span></div>
-  <div class="mallActions">
-    <button type="button" id="createShortcut" class="shortcutBtn">桌面建立
-購物商城捷徑</button>
-    <button type="button" id="shareCard" class="shortcutBtn">把購物商城
-分享給朋友</button>
-  </div>
+  <button type="button" id="createShortcut" class="shortcutBtn">將購物網站在螢幕桌面放一個捷徑</button>
+  <button type="button" id="shareCard" class="shortcutBtn">將連結分享給朋友</button>
   <p id="pcardCloudNote" class="cloudNote" hidden></p>
   <img class="brandBanner" id="fastPicture0" width="2048" height="1096" decoding="async" alt="紐崔萊：來自大自然最好的營養">
   <p class="introText introWarning"><span class="introGreeting">您好，</span><span class="introWarningText">現在人人都會吃保健品，也知道應該要買天然不要買化工，要看內容不能含色素和香料，要有國際檢驗和科學驗證，但最後卻以總價和單價最便宜來購買，撿了便宜卻造成日後花更多錢來治療身體產生的更多疾病。</span></p>
@@ -939,7 +928,7 @@ async function shareMallCard() {
             }
             catch (_a) { }
         if (!short) {
-            btn.textContent = '正在建立\n短網址…';
+            btn.textContent = '正在建立短網址…';
             short = await shortenCard(url);
             knownLinks.set(url, short);
             try {
